@@ -31,7 +31,7 @@ bash setup.sh /path/to/extracted/disc
 bash build.sh
 ```
 
-`setup.sh` downloads [DolRecomp](https://github.com/ExpansionPak/DolRecomp), then translates the game program from your disc. `build.sh` compiles everything and puts your game files next to the result.
+/path/to/extracted/disc is a placeholder for your folder that contains the game files dumped from your disc (example: /Downloads/MKDA-EU). `setup.sh` downloads [DolRecomp](https://github.com/ExpansionPak/DolRecomp), then translates the game program from your disc. `build.sh` compiles everything and puts your game files next to the result.
 
 Then copy the `switch` folder from `sdcard/` to your SD card. It should end up like this:
 
