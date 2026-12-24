@@ -9,7 +9,6 @@ An unofficial, fan-made way to run the **GameCube version** of *Mortal Kombat: D
 Tested on an original Switch with Atmosphère, where menus, videos and fights run smoothly. Sound, music and saving to a virtual memory card work.
 
 - Only the **European version, disc ID `GMKP5D`, revision 0** is supported. The setup script checks this.
-- Not every arena and mode has been tested.
 - One player only for now: the port reads a single controller.
 - Two routines that were tuned by hand in the original test build are not in this repository, so videos and fights need somewhat more processor time here.
 
