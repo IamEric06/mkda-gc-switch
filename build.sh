@@ -32,7 +32,7 @@ echo "Linking..."
 "$A-g++" -specs="$DEVKITPRO/libnx/switch.specs" -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE -Wl,--gc-sections build/stage1/*.o build/stage2/*.o build/port/*.o $("$PC" --static --libs sdl2 egl) -L"$DEVKITPRO/libnx/lib" -lnx -lm -o build/mkda-gc.elf || fail
 "$T/nacptool" --create "Mortal Kombat: Deadly Alliance (GameCube recomp)" "Unofficial fan project" "0.4" build/mkda-gc.nacp || fail
 O=sdcard/switch/mkda-gc; mkdir -p "$O/game" "$O/save"
-ICON="$DEVKITPRO/libnx/default_icon.jpg"; [ -f icon.jpg ] && ICON=icon.jpg
+ICON="$DEVKITPRO/libnx/default_icon.jpg"; [ -f work/icon.jpg ] && ICON=work/icon.jpg; [ -f icon.jpg ] && ICON=icon.jpg  # your own icon.jpg wins
 "$T/elf2nro" build/mkda-gc.elf "$O/mkda-gc.nro" --icon="$ICON" --nacp=build/mkda-gc.nacp || fail
 G="$(cat work/game-path.txt 2>/dev/null)"
 if [ -f "$G/sys/main.dol" ] && [ ! -f "$O/game/.complete" ]; then

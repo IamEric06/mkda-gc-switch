@@ -42,7 +42,7 @@ Then copy the `switch` folder from `sdcard/` to your SD card. It should end up l
 /switch/mkda-gc/save/
 ```
 
-For an icon of your own, put a 256×256 `icon.jpg` next to `build.sh` before building.
+The icon is made automatically from the logo already on your disc (`files/opening.bnr`), so the `.nro` shows the game's logo in the Homebrew Menu. Want a different icon? Put a 256×256 `icon.jpg` next to `build.sh` before building and it is used instead.
 
 ## Controls
 
