@@ -77,14 +77,14 @@ static void exi_go(int ch){if(ch==0&&card&&((h32(0x6800)>>7)&7)==1){u32 cr=h32(0
  s32w(b+12,cr&~1u);s32w(b,h32(b)|8);}
 /* ---- registers ---- */
 static int dspst;static u32 mq[16];static int mr_,mw;static void mailq(u32 v){mq[mw++&15]=v;}static void mail(u32 v){mailq(v);put16(0x500a,h16(0x500a)|0x80);}
-static u32 pad_now(void);static u32 pad_live(int);static u64 aib; static u32 aic; static u32 airate(void){return h32(0x6c00)&2?844:1266;}
+static u32 pad_now(void);static u32 pad2_now(void);static u32 pad_live(int);static int p2on;static u64 aib; static u32 aic; static u32 airate(void){return h32(0x6c00)&2?844:1266;}
 static u32 aicnt(void){return aic+((h32(0x6c00)&1)?(u32)((c.timebase-aib)/airate()):0);}
 static int gth,evt;static void sigs(void);static u32 qh,qt;static int bp_hit(void);
 #define LD(x) __atomic_load_n(&(x),__ATOMIC_SEQ_CST)
 static u64 rd(CPUState*x,u32 a,u8 s){x->timebase+=12;u32 p=PH(a);if((p&0xfffff0)==0x1000)sigs();if((p>>16)!=0x0C00){if((a>>28)==0xE){return 0;}return 0;}u32 o=p&0xffff;
  if(o==0x3000||(o==0x3002))s32w(0x3000,pi());if(o==0x302C)s32w(o,0x20000000);
  if(o==0x202C)put16(o,1+(x->timebase/2592)%313*2/2); 
- if(o==0x5000)HW[o]&=0x7f;if(o==0x6c08)s32w(o,aicnt());if(o==0x6438)s32w(o,h32(o)|0x20000000);if(o==0x6404)s32w(o,(0x0080u|pad_now()|pad_live(0))<<16|pad_live(1));if(o==0x6408)s32w(o,pad_live(2)<<16|pad_live(3));
+ if(o==0x5000)HW[o]&=0x7f;if(o==0x6c08)s32w(o,aicnt());if(o==0x6438)s32w(o,h32(o)|0x20000000|(p2on?0x00200000:h32(0x6430)&0x40?0x00080000:0));if(o==0x6404)s32w(o,(0x0080u|pad_now()|pad_live(0))<<16|pad_live(1));if(o==0x6408)s32w(o,pad_live(2)<<16|pad_live(3));if(o==0x6410)s32w(o,pad_live(4)|(p2on?pad2_now()<<16:0));if(o==0x6414)s32w(o,pad_live(5));
  if(o==0x5004){if(mr_!=mw)s32w(0x5004,mq[mr_&15]|0x80000000u);else HW[o]&=0x7f;}
  if(o==0x5016)put16(o,h16(o)|1);
  u64 v=0;for(int i=0;i<s;i++)v=v<<8|HW[(o+i)&0xffff];if((o==0x5006||(o==0x5004&&s==4))&&mr_!=mw){mr_++;HW[0x5004]&=0x7f;}
@@ -100,6 +100,7 @@ static int bp_hit(void){return !gth||(s32)(LD(qt)-bp_tgt)>=0;}
 static void sigs(void){if(!gth||!LD(sig_any))return;ST(sig_any,0);if(__atomic_exchange_n(&sig_tok,0,__ATOMIC_SEQ_CST)){put16(0x100a,h16(0x100a)|4);}put16(0x100e,LD(sig_tokv));if(__atomic_exchange_n(&sig_fin,0,__ATOMIC_SEQ_CST))put16(0x100a,h16(0x100a)|8);evt=1;}
 static u32 m2d;void snd_list(u32);extern u8*snd_aram;extern unsigned long snd_lists,snd_voices,snd_unknown;extern u8*gx_ram;u8*gx_ram;u32 gx_ram_size;void gx_write(uint64_t,int);void gx_writebuf(const u8*,int);extern unsigned long gl_draws,gl_uploads;void gx_newframe(void);extern int gx_draw;extern unsigned long gx_prims,gx_verts,gx_bad,gx_copies,gx_texcopies,gx_pix;
 static u32 pad_now(void){/* script: list of frame:buttons(hex) held for 6 frames */static const char*z;static int in;static u32 v;static unsigned long at=~0ul;if(!in){in=1;z=getenv("MKDA_PAD");}if(!z||at==frames)return v;at=frames;v=0;for(const char*q=z;*q;){char*e;unsigned f=strtoul(q,&e,10);if(*e!=':')break;unsigned b=strtoul(e+1,&e,16);if(frames>=f&&frames<f+6){v=b;break;}if(*e!=',')break;q=e+1;}return v;}
+static u32 pad2_now(void){/* script: list of frame:buttons(hex) held for 6 frames */static const char*z;static int in;static u32 v;static unsigned long at=~0ul;if(!in){in=1;z=getenv("MKDA_PAD2");}if(!z||at==frames)return v;at=frames;v=0;for(const char*q=z;*q;){char*e;unsigned f=strtoul(q,&e,10);if(*e!=':')break;unsigned b=strtoul(e+1,&e,16);if(frames>=f&&frames<f+6){v=b;break;}if(*e!=',')break;q=e+1;}return v;}
 static int shot_from=100,shot_step=100;static const char*shot_dir;
 static int late;static int headless;static unsigned long shown;static double now(void);
 void gx_signal(int k,u32 v){if(gth&&k<3){if(k==0)ST(sig_fin,1);else{ST(sig_tokv,(int)v);if(k==1)ST(sig_tok,1);}ST(sig_any,1);if(LD(gwait)){pthread_mutex_lock(&qm);pthread_cond_signal(&qd);pthread_mutex_unlock(&qm);}return;}
@@ -117,6 +118,7 @@ static void scan_out(void){u32 t=h32(0x201c),bt=h32(0x2024);u32 a=(t&0xffffff)<<
  for(int y=0;y<scrh;y++){const u8*s=c.ram+a+y*1280;u8*o=screen+y*2560;for(int x=0;x<640;x+=2,s+=4)for(int k=0;k<2;k++,o+=4){int Y=298*(s[k*2]-16),U=s[1]-128,V=s[3]-128;o[2]=clampb((Y+409*V+128)>>8);o[1]=clampb((Y-100*U-208*V+128)>>8);o[0]=clampb((Y+516*U+128)>>8);o[3]=255;}}}
 static double waited;static double now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+t.tv_nsec*1e-9;}
 static void done(const char*);static u32 kbut,kstick=0x8080,kc_=0x8080,ktrig;static int speed_ok=1;
+static u32 p2raw,kbut2,kstick2=0x8080,kc2_=0x8080,ktrig2,p2h=0x80000000u,p2l;
 #ifdef USE_SDL
 static SDL_Window*win;static SDL_Renderer*ren;static SDL_Texture*stx;static SDL_GameController*gp;
 static SDL_GLContext glc;static int glw;int gl_init(void*);void gl_warm(void);void gl_stats(char*,int);int gl_present(u32,u8*,int);static int ren_ready(void){return ren!=0||glw;}
@@ -129,13 +131,14 @@ static void win_open(void){SDL_SetMainReady();if(SDL_Init(SDL_INIT_VIDEO|SDL_INI
  SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"1");win=SDL_CreateWindow("MKDA test",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,960,720,SDL_WINDOW_RESIZABLE);ren=win?SDL_CreateRenderer(win,-1,0):0;if(!ren){printf("[window] %s\n",SDL_GetError());return;}SDL_RenderSetLogicalSize(ren,960,720);}
 static int ax(int a){return SDL_GameControllerGetAxis(gp,a);}static u32 st8(int x,int y){int X=128+x*100/32768,Y=128-y*100/32768;return (u32)X<<8|Y;}
 /* the left stick presses the same directions as the d-pad, in eight directions (1 left, 2 right, 4 down, 8 up) */
-static u32 stick_dpad(int x,int y){static int on;long r=(long)x*x+(long)y*y,t=on?12500:15500;on=r>t*t;if(!on)return 0;int ax_=abs(x),ay=abs(y);u32 b=0;if(ax_*1000L>ay*414L)b|=x<0?1:2;if(ay*1000L>ax_*414L)b|=y<0?4:8;return b;}
+static int sd_on[4];
+static u32 stick_dpad(int x,int y,int*on){long r=(long)x*x+(long)y*y,t=*on?12500:15500;*on=r>t*t;if(!*on)return 0;int ax_=abs(x),ay=abs(y);u32 b=0;if(ax_*1000L>ay*414L)b|=x<0?1:2;if(ay*1000L>ax_*414L)b|=y<0?4:8;return b;}
 static void done(const char*);
 static void*gx_thread(void*x){SDL_GL_MakeCurrent(win,glc);SDL_GL_SetSwapInterval(0);for(;;){u32 h=LD(qh),t=qt;if(h==t){if(LD(qstop))break;int k=0;while(k++<2000&&LD(qh)==t)__asm__ volatile(""::: "memory");if(LD(qh)!=t)continue;pthread_mutex_lock(&qm);ST(qsleep,1);if(LD(qh)==t){if(LD(gwait))pthread_cond_signal(&qd);cwait(&qc,4000);}ST(qsleep,0);pthread_mutex_unlock(&qm);continue;}
   double b=now();while(t!=h){if(Qt[t%QN]==0){u32 n=1;while(n<128&&t+n!=h&&(t+n)%QN&&Qt[(t+n)%QN]==0)n++;gx_writebuf(Qb[t%QN],32*n);t+=n;}else{u8*e=Qb[t%QN];u32 a,fr;memcpy(&a,e,4);memcpy(&fr,e+8,4);static u8 g[640*480*4];if(h-t<QN/2||e[5]){gl_present(a,e[5]?g:0,e[4]);if(e[5]){bmpn=fr;bmp(g,640,480);}}t++;}ST(qt,t);double q=now();gxbusy+=q-b;b=q;}}
  SDL_GL_MakeCurrent(win,NULL);ST(qstop,2);return 0;}
 #ifdef __SWITCH__
-static Thread gxt;static void gx_entry(void*x){gx_thread(x);}static PadState gpad;
+static Thread gxt;static void gx_entry(void*x){gx_thread(x);}
 #endif
 static void gx_start(void){if(!glw)return;
 #ifndef __SWITCH__
@@ -148,6 +151,24 @@ static void gx_start(void){if(!glw)return;
  pthread_t t;pthread_create(&t,0,gx_thread,0);
 #endif
 }
+static void p2_update(void){u32 b=p2raw;if((b&3)==3)b&=~3u;if((b&12)==12)b&=~12u;kbut2=b;ktrig2=((b&0x40)?0xff00:0)|((b&0x20)?0xff:0);
+ p2h=p2on?(0x0080u|kbut2)<<16|kstick2:0x80000000u;p2l=kc2_<<16|ktrig2;}
+#ifdef __SWITCH__
+/* controllers: a Joy-Con pair, a Pro Controller or the console itself (handheld). All of them use the same buttons.
+   Player 1 is controller 1 and player 2 is controller 2. With the console in handheld mode plus one more controller,
+   whichever of the two presses a button first is player 1, until the console leaves handheld mode. */
+static PadState npad[3];/* controller 1, controller 2, handheld */
+static u32 pad_read(int i,u32*rs){static const struct{u64 k;u32 b;}w[]={{HidNpadButton_Left,1},{HidNpadButton_Right,2},{HidNpadButton_Down,4},{HidNpadButton_Up,8},{HidNpadButton_R,0x10},{HidNpadButton_ZR,0x20},{HidNpadButton_ZL,0x40},{HidNpadButton_L,0x40},{HidNpadButton_A,0x100},{HidNpadButton_B,0x200},{HidNpadButton_X,0x400},{HidNpadButton_Y,0x800},{HidNpadButton_Plus,0x1000}};
+ u64 k=padGetButtons(&npad[i]);u32 b=0;for(unsigned q=0;q<sizeof w/sizeof*w;q++)if(k&w[q].k)b|=w[q].b;
+ HidAnalogStickState l=padGetStickPos(&npad[i],0),r=padGetStickPos(&npad[i],1);b|=stick_dpad(l.x,l.y,&sd_on[i]);
+ *rs=(u32)(128+r.x*100/32768)<<8|(u32)(128+r.y*100/32768);return b;}
+static u32 switch_pads(void){static int in,first=-1,was;if(!in){in=1;padConfigureInput(2,HidNpadStyleSet_NpadFullCtrl);padInitialize(&npad[0],HidNpadIdType_No1);padInitialize(&npad[1],HidNpadIdType_No2);padInitialize(&npad[2],HidNpadIdType_Handheld);}
+ u32 b[3],rs[3];int on[3];for(int i=0;i<3;i++){padUpdate(&npad[i]);on[i]=padIsConnected(&npad[i]);b[i]=pad_read(i,&rs[i]);}
+ int now=on[0]|on[1]<<1|on[2]<<2,p1,p2;if(now!=was){printf("[pad] connected: controller 1 %s, controller 2 %s, handheld %s\n",on[0]?"yes":"no",on[1]?"yes":"no",on[2]?"yes":"no");was=now;if(!on[2])first=-1;/* a short dropout must not swap the players */}
+ if(on[2]&&on[0]!=on[1]){int o=on[0]?0:1;if(first<0&&(b[2]||b[o])){first=b[2]?2:0;printf("[pad] player 1 is %s\n",first==2?"handheld":"the other controller");}p1=first==0?o:2;p2=first==0?2:o;}
+ else{p1=0;p2=1;if(on[2]){b[0]|=b[2];if(!on[0])rs[0]=rs[2];}}
+ p2on=on[p2];p2raw=p2on?b[p2]:0;kc2_=p2on?rs[p2]:0x8080;kc_=rs[p1];return b[p1];}
+#endif
 static void win_frame(void){if(!ren&&!glw)return;SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT||(e.type==SDL_KEYDOWN&&e.key.keysym.sym==SDLK_ESCAPE))done("window closed");if(e.type==SDL_CONTROLLERDEVICEADDED&&!gp)gp=SDL_GameControllerOpen(e.cdevice.which);if(e.type==SDL_CONTROLLERDEVICEREMOVED&&gp){SDL_GameControllerClose(gp);gp=0;}}
  const u8*k=SDL_GetKeyboardState(0);u32 b=0;static const struct{int k,b;}m[]={{SDL_SCANCODE_LEFT,1},{SDL_SCANCODE_RIGHT,2},{SDL_SCANCODE_DOWN,4},{SDL_SCANCODE_UP,8},{SDL_SCANCODE_E,0x10},{SDL_SCANCODE_W,0x20},{SDL_SCANCODE_Q,0x40},{SDL_SCANCODE_S,0x100},{SDL_SCANCODE_A,0x200},{SDL_SCANCODE_D,0x400},{SDL_SCANCODE_F,0x800},{SDL_SCANCODE_RETURN,0x1000}};
  for(unsigned i=0;i<sizeof m/sizeof*m;i++)if(k[m[i].k])b|=m[i].b;kstick=0x8080;kc_=0x8080;
@@ -157,15 +178,16 @@ static void win_frame(void){if(!ren&&!glw)return;SDL_Event e;while(SDL_PollEvent
 #else
  {SDL_CONTROLLER_BUTTON_A,0x100},{SDL_CONTROLLER_BUTTON_X,0x200},{SDL_CONTROLLER_BUTTON_B,0x400},{SDL_CONTROLLER_BUTTON_Y,0x800},
 #endif
- {SDL_CONTROLLER_BUTTON_START,0x1000}};for(unsigned i=0;i<sizeof g/sizeof*g;i++)if(SDL_GameControllerGetButton(gp,g[i].g))b|=g[i].b;b|=stick_dpad(ax(0),-ax(1));kc_=st8(ax(2),ax(3));if(ax(4)>12000)b|=0x40;if(ax(5)>12000)b|=0x20;}
+ {SDL_CONTROLLER_BUTTON_START,0x1000}};for(unsigned i=0;i<sizeof g/sizeof*g;i++)if(SDL_GameControllerGetButton(gp,g[i].g))b|=g[i].b;b|=stick_dpad(ax(0),-ax(1),&sd_on[0]);kc_=st8(ax(2),ax(3));if(ax(4)>12000)b|=0x40;if(ax(5)>12000)b|=0x20;}
 
 #ifdef __SWITCH__
- {static int in;if(!in){in=1;padConfigureInput(1,HidNpadStyleSet_NpadStandard);padInitializeDefault(&gpad);}padUpdate(&gpad);u64 k=padGetButtons(&gpad);static const struct{u64 k;u32 b;}w[]={{HidNpadButton_Left,1},{HidNpadButton_Right,2},{HidNpadButton_Down,4},{HidNpadButton_Up,8},{HidNpadButton_R,0x10},{HidNpadButton_ZR,0x20},{HidNpadButton_ZL,0x40},{HidNpadButton_L,0x40},{HidNpadButton_A,0x100},{HidNpadButton_B,0x200},{HidNpadButton_X,0x400},{HidNpadButton_Y,0x800},{HidNpadButton_Plus,0x1000}};b=0;for(unsigned i=0;i<sizeof w/sizeof*w;i++)if(k&w[i].k)b|=w[i].b;
-  HidAnalogStickState l=padGetStickPos(&gpad,0),r=padGetStickPos(&gpad,1);b|=stick_dpad(l.x,l.y);kc_=(u32)(128+r.x*100/32768)<<8|(u32)(128+r.y*100/32768);
-  static u32 lb;static int nl;if(b!=lb&&b&&nl++<300)printf("[pad] frame %lu buttons %X\n",frames,b);lb=b;}
+ b=switch_pads();
+ {static u32 lb,lb2;static int nl;if(b!=lb&&b&&nl++<300)printf("[pad] frame %lu buttons %X\n",frames,b);if(p2raw!=lb2&&p2raw&&nl++<300)printf("[pad] frame %lu player 2 buttons %X\n",frames,p2raw);lb=b;lb2=p2raw;}
+#else
+ {static int in,at,off;if(!in){in=1;const char*e=getenv("MKDA_P2AT");at=e?atoi(e):0;e=getenv("MKDA_P2OFF");off=e?atoi(e):0;}p2on=getenv("MKDA_PAD2")&&frames>=at&&!(off&&frames>=off);}
 #endif
  if((b&3)==3)b&=~3u;if((b&12)==12)b&=~12u;
- kbut=b;ktrig=((b&0x40)?0xff00:0)|((b&0x20)?0xff:0);
+ kbut=b;ktrig=((b&0x40)?0xff00:0)|((b&0x20)?0xff:0);p2_update();
  if(glw){static u8 g[640*480*4];int shot=shot_dir&&frames%shot_step==0;u32 t=h32(0x201c),b=h32(0x2024),a=(t&0xffffff)<<((t>>28&1)*5),a2=(b&0xffffff)<<((t>>28&1)*5);if(a2&&a2<a)a=a2;int bl=!(h16(0x2002)&1);if(gth){u8 e[32]={0};memcpy(e,&a,4);e[4]=bl;e[5]=shot;u32 fr=frames;memcpy(e+8,&fr,4);qpush(1,e);}else{gl_present(a,shot?g:0,bl);if(shot)bmp(g,640,480);}return;}
  static int th;if(!stx||th!=scrh){if(stx)SDL_DestroyTexture(stx);stx=SDL_CreateTexture(ren,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,640,scrh);th=scrh;}SDL_UpdateTexture(stx,0,screen,2560);SDL_RenderClear(ren);SDL_RenderCopy(ren,stx,0,0);SDL_RenderPresent(ren);}
 #else
@@ -197,7 +219,7 @@ static void sound_out(u32 a,u32 n){if(a+n>c.ram_size)return;static s16 o[65536];
 #endif
 }
 static u64 cyc;static int headless;static double t0;static unsigned long f0,shown;
-static u32 pad_live(int k){return k==0?kbut:k==1?kstick:k==2?kc_:ktrig;}
+static u32 pad_live(int k){return k==0?kbut:k==1?kstick:k==2?kc_:k==3?ktrig:k==4?p2h:p2l;}
 static int glw_on(void);static void vsync(int hz){gxhz=hz;
 #ifdef __SWITCH__
  {if(frames%120==0)cpu_clock();if(!appletMainLoop())done("closed by system");}
@@ -225,7 +247,7 @@ static void wr(CPUState*x,u32 a,u64 v,u8 s){u32 p=PH(a);if((p>>16)!=0x0C00)retur
  else if(o==0x601c){if(v&1)di_go();}
  else if(o>=0x6800&&o<0x683c){u32 k=(o-0x6800)%0x14,ch=(o-0x6800)/0x14;if(k==0){u32 st=old&0x80a;if(((v>>7)&7)!=((old>>7)&7)){if(ch==0&&card&&((old>>7)&7)==1)card_end();xn[ch]=0;xcmd[ch]=0;}s32w(o,(v&~0x180au)|(st&~v)|(ch==0&&card?0x1000:0)|(ch==0?h32(o)&2&~(u32)v&(((old>>7)&7)==1&&((v>>7)&7)!=1?2:0):0));}else if(k==12&&(v&1))exi_go(ch);}
  else if(o==0x6434){u32 st=old&0x80000000u;st&=~v;if(v&1)st|=0x80000000u;s32w(o,(v&0x7ffffffeu)|st);if(v&1){int ch=(v>>1)&3;u32 cmd=HW[0x6480];u32 z=h32(0x6438)&~(0x0f000000u>>(8*ch));for(int i=0;i<128;i+=4)s32w(0x6480+i,0);
-  if(ch==0&&(cmd==0||cmd==0xff))s32w(0x6480,0x09000000);else if(ch==0&&(cmd==0x41||cmd==0x42)){s32w(0x6480,0x00808080);s32w(0x6484,0x80800000);}else z|=0x08000000u>>(8*ch);s32w(0x6438,z);}}
+  int on=ch==0||(ch==1&&p2on);if(on&&(cmd==0||cmd==0xff))s32w(0x6480,0x09000000);else if(on&&(cmd==0x41||cmd==0x42)){s32w(0x6480,0x00808080);s32w(0x6484,0x80800000);}else z|=0x08000000u>>(8*ch);s32w(0x6438,z);}}
  else if(o==0x500a){u32 st=old&0xa8;st&=~v;u32 k=(v&0x0157)|st;if(v&1)k&=~1u;if((old&0x800)&&!(v&0x800)){}k|=v&0x800;put16(o,k);
    if(v&1){dspst=0;mr_=mw;}if(!(v&4)&&!dspst){dspst=1;mailq(0x8071FEED);}}
  else if(o==0x5002||(o==0x5000&&s==4)){u32 m=h32(0x5000);HW[0x5000]&=0x7f;static u32 lm;if(lm==0x80F3D001){m2d=m;mail(0xDCD10000);}else if((lm>>16)==0xBABE){snd_list(m);mail(0xDCD10002);}lm=m;if(verbose>1)printf("[dspmail] %08X\n",m);}

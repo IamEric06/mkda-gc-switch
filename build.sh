@@ -30,7 +30,7 @@ D="-DUSE_SDL $("$PC" --cflags sdl2)"
 "$CC" -O2 $F $D -DSTAGE2 -c src/rt.c -o build/port/rt.o || fail
 echo "Linking..."
 "$A-g++" -specs="$DEVKITPRO/libnx/switch.specs" -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE -Wl,--gc-sections build/stage1/*.o build/stage2/*.o build/port/*.o $("$PC" --static --libs sdl2 egl) -L"$DEVKITPRO/libnx/lib" -lnx -lm -o build/mkda-gc.elf || fail
-"$T/nacptool" --create "Mortal Kombat: Deadly Alliance (GameCube recomp)" "Unofficial fan project" "0.4" build/mkda-gc.nacp || fail
+"$T/nacptool" --create "Mortal Kombat: Deadly Alliance (GameCube recomp)" "Unofficial fan project" "0.5" build/mkda-gc.nacp || fail
 O=sdcard/switch/mkda-gc; mkdir -p "$O/game" "$O/save"
 ICON="$DEVKITPRO/libnx/default_icon.jpg"; [ -f work/icon.jpg ] && ICON=work/icon.jpg; [ -f icon.jpg ] && ICON=icon.jpg  # your own icon.jpg wins
 "$T/elf2nro" build/mkda-gc.elf "$O/mkda-gc.nro" --icon="$ICON" --nacp=build/mkda-gc.nacp || fail

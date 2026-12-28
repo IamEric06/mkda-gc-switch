@@ -9,7 +9,7 @@ An unofficial, fan-made way to run the **GameCube version** of *Mortal Kombat: D
 Tested on an original Switch with Atmosphère, where menus, videos and fights run smoothly. Sound, music and saving to a virtual memory card work.
 
 - Only the **European version, disc ID `GMKP5D`, revision 0** is supported. The setup script checks this.
-- One player only for now: the port reads a single controller.
+- One or two players. See [Controls](#controls) for the supported controllers.
 - Two routines that were tuned by hand in the original test build are not in this repository, so videos and fights need somewhat more processor time here.
 
 ## What you need
@@ -54,6 +54,10 @@ The icon is made automatically from the logo already on your disc (`files/openin
 | ZR | R |
 | R | Z |
 | + | Start |
+
+Joy-Con pairs, Pro Controllers and handheld mode all use this layout. A single Joy-Con on its own is not supported.
+
+**Two players:** controller 1 is player 1 and controller 2 is player 2. In handheld mode with one extra controller, whoever presses a button first is player 1. To join, player 2 presses **+** on the character screen.
 
 ## Options
 
